@@ -1,0 +1,42 @@
+name: Test, build and push
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  test-build-push:
+    runs-on: ubuntu-latest
+    env:
+      DOCKER_USERNAME: ${{ secrets.DOCKERHUB_USERNAME  }}
+      DOCKER_TOKEN: ${{ secrets.DOCKERHUB_TOKEN  }}
+    steps:
+      - name: checkout code
+        uses: actions/checkout@v4
+
+      - name: set up python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run test
+        run: pytest
+
+      - name: login dockerhub
+        run: echo "$DOCKER_TOKEN" | docker login -u "$DOCKER_USERNAME" --password-stdin
+
+      - name: build docker image
+        run: |
+          docker build -t "$DOCKER_USERNAME"/calculator-cicd-app:${{  github.sha  }} .
+          docker tag "$DOCKER_USERNAME"/calculator-cicd-app:${{  github.sha  }} "$DOCKER_USERNAME"/calculator-cicd-app:latest
+
+      - name: push image
+        run: |
+          docker push "$DOCKER_USERNAME"/calculator-cicd-app:${{  github.sha  }}
+          docker push "$DOCKER_USERNAME"/calculator-cicd-app:latest
+
+
